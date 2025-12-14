@@ -3,7 +3,7 @@
 const data = require('../../../data.json')
 
 module.exports = function User({source, args, session, ast}) {
-    //console.log("api/handlers/user/query.js",args)
+    //console.log("api/handlers/user/read.js",args)
     const { id } = args
     
     if ("0" === id) {
@@ -24,3 +24,4 @@ module.exports.genMeta = (Types, Args, {isAuthorized}) => ({
     args: Args.User,
     middleware:isAuthorized
 })
+

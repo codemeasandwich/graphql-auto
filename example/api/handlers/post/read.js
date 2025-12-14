@@ -18,3 +18,4 @@ module.exports.genMeta = (Types, Args, {logReq}) => ({
     middleware:logReq,
     plural: true // String OR replcment Fn
 })
+

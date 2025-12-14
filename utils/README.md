@@ -15,40 +15,53 @@ const deepRequire = require('./utils/deepRequire');
 // Loads all files from a directory
 const modules = deepRequire('/path/to/directory');
 
-// For handlers, only loads query.js, mutation.js, and subscription.js files
+// For handlers, only loads files named after CRUD actions (create.js, read.js, update.js, delete.js)
 const handlers = deepRequire('/path/to/handlers', true);
 ```
 
 **Parameters:**
 - `currentPath`: The directory path to load from
-- `onlyRequireHandlers`: If `true`, only loads files named `mutation.js`, `query.js`, or `subscription.js`
+- `onlyRequireHandlers`: If `true`, only loads files named after CRUD actions (`create.js`, `read.js`, `update.js`, `delete.js`, `remove.js`)
 
 **Returns:** An object mirroring the directory structure with loaded modules.
+
+**CRUD File Structure:**
+When `onlyRequireHandlers` is `true`, the function looks for files named after CRUD actions:
+- `create.js`
+- `read.js`
+- `update.js`
+- `delete.js`
+- `remove.js` (alias for delete)
 
 **Example:**
 ```
 handlers/
   user/
-    query.js
+    read.js
   post/
-    mutation.js
+    create.js
+    read.js
+    update.js
+    delete.js
     comment/
-      create/
-        mutation.js
+      create.js
+      delete.js
 ```
 
 Results in:
 ```javascript
 {
   user: {
-    query: <module>
+    read: <module>
   },
   post: {
-    mutation: <module>,
+    create: <module>,
+    read: <module>,
+    update: <module>,
+    delete: <module>,
     comment: {
-      create: {
-        mutation: <module>
-      }
+      create: <module>,
+      delete: <module>
     }
   }
 }
@@ -56,32 +69,41 @@ Results in:
 
 ### `flatAndGroup.js`
 
-Flattens a nested object structure and groups handlers by operation type (mutation, query, subscription).
+Flattens a nested object structure and groups handlers by GraphQL operation type (mutation, query, subscription) based on CRUD file names.
 
 **Usage:**
 ```javascript
 const flatAndGroup = require('./utils/flatAndGroup');
 
 const nestedHandlers = {
-  user: { query: handler1 },
+  user: { read: handler1 },
   post: { 
-    mutation: handler2,
-    comment: { create: { mutation: handler3 } }
+    create: handler2,
+    read: handler3,
+    comment: { create: handler4 }
   }
 };
 
 const grouped = flatAndGroup(nestedHandlers);
 // Returns: {
-//   query: [[['user'], handler1]],
-//   mutation: [[['post'], handler2], [['post', 'comment', 'create'], handler3]]
+//   query: [[['user'], handler1], [['post'], handler3]],
+//   mutation: [[['post'], handler2], [['post', 'comment', 'create'], handler4]]
 // }
 ```
 
+**CRUD to GraphQL Operation Mapping:**
+- `create` → `mutation`
+- `read` → `query`
+- `update` → `mutation`
+- `delete` → `mutation`
+- `remove` → `mutation` (alias for delete)
+
 **How it works:**
 1. Flattens the nested object using a pipe (`|`) separator
-2. Groups handlers by their operation type (the last key: `query`, `mutation`, or `subscription`)
-3. Returns an object with `mutation`, `query`, and `subscription` arrays
-4. Each array contains tuples of `[pathArray, handler]` where `pathArray` represents the folder path
+2. Maps CRUD file names to GraphQL operation types
+3. Groups handlers by their operation type (query or mutation)
+4. Returns an object with `mutation`, `query`, and `subscription` arrays
+5. Each array contains tuples of `[pathArray, handler]` where `pathArray` represents the folder path
 
 **Returns:** An object with `mutation`, `query`, and `subscription` properties, each containing arrays of `[pathArray, handler]` tuples.
 
@@ -89,14 +111,15 @@ const grouped = flatAndGroup(nestedHandlers);
 ```javascript
 {
   query: [
-    [['user'], userQueryHandler]
+    [['user'], userReadHandler]
   ],
   mutation: [
-    [['post'], postMutationHandler],
+    [['post'], postCreateHandler],
+    [['post'], postUpdateHandler],
+    [['post'], postDeleteHandler],
     [['post', 'comment', 'create'], createCommentHandler]
   ]
 }
 ```
 
-These utilities work together to automatically discover and organize your GraphQL handlers based on your folder structure.
-
+These utilities work together to automatically discover and organize your GraphQL handlers based on CRUD file naming.

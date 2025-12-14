@@ -3,6 +3,15 @@ const path = require('path');
 
 const separator = "|"
 
+// Map CRUD operations to GraphQL operation types
+const crudToOperation = {
+  "create": "mutation",
+  "read": "query",
+  "update": "mutation",
+  "delete": "mutation",
+  "remove": "mutation"  // remove is alias for delete
+};
+
 function flat(object) {
   
   return Object.keys(object).reduce((all,key) => {
@@ -21,12 +30,16 @@ function flat(object) {
 
 module.exports = function group(object) {
   const handlers = flat(object)
-  const topLevelGroups = {}
+  const topLevelGroups = { mutation: [], query: [], subscription: [] }
   for(let path in handlers){
     const elemets = path.split(separator)
-    const topLevel = elemets.pop()
-    topLevelGroups[topLevel] = topLevelGroups[topLevel] || []
-    topLevelGroups[topLevel].push([elemets.reverse(),handlers[path]])
+    const topLevel = elemets.pop() // This is the CRUD folder name (create, read, update, delete)
+    
+    // Map CRUD to GraphQL operation type
+    const operationType = crudToOperation[topLevel.toLowerCase()] || "mutation";
+    
+    topLevelGroups[operationType] = topLevelGroups[operationType] || []
+    topLevelGroups[operationType].push([elemets.reverse(),handlers[path]])
   }
  // console.log(topLevelGroups)
   return topLevelGroups

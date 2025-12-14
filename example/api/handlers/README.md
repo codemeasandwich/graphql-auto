@@ -1,6 +1,16 @@
 # Handlers
 
-Handlers implement the business logic for your GraphQL operations. The folder structure determines the operation names in your GraphQL schema.
+Handlers implement the business logic for your GraphQL operations. Files are named after CRUD actions (create, read, update, delete) and automatically map to GraphQL queries and mutations.
+
+## CRUD File Naming
+
+Handler files are named after CRUD actions:
+
+- **`create.js`** → Maps to GraphQL **mutation**
+- **`read.js`** → Maps to GraphQL **query**
+- **`update.js`** → Maps to GraphQL **mutation**
+- **`delete.js`** → Maps to GraphQL **mutation**
+- **`remove.js`** → Maps to GraphQL **mutation** (alias for delete)
 
 ## Structure
 
@@ -57,30 +67,28 @@ module.exports.genMeta = (Types, Args, Middlewares) => ({
 
 ## Operation Naming
 
-The folder structure maps to GraphQL operation names:
+The folder structure and CRUD file names map to GraphQL operation names:
 
 ```
 handlers/
 ├── user/
-│   └── query.js          → user query
+│   └── read.js              → user query
 ├── post/
-│   ├── query.js          → posts query (if plural: true)
-│   ├── mutation.js       → post mutation
-│   ├── remove/
-│   │   └── mutation.js   → postRemove mutation
+│   ├── read.js              → posts query (if plural: true)
+│   ├── create.js            → post mutation
+│   ├── update.js            → postUpdate mutation
+│   ├── delete.js            → postDelete mutation
 │   └── comment/
-│       ├── create/
-│       │   └── mutation.js → postCommentCreate mutation
-│       └── remove/
-│           └── mutation.js → postCommentRemove mutation
+│       ├── create.js        → postCommentCreate mutation
+│       └── delete.js        → postCommentDelete mutation
 ```
 
 ## Examples
 
-### Simple Query Handler
+### Read Handler (Query)
 
 ```javascript
-// handlers/user/query.js
+// handlers/user/read.js
 const data = require('../../../data.json');
 
 module.exports = function User({source, args, session, ast}) {
@@ -96,10 +104,10 @@ module.exports.genMeta = (Types, Args, Middlewares) => ({
 });
 ```
 
-### List Query Handler
+### List Read Handler (Query)
 
 ```javascript
-// handlers/post/query.js
+// handlers/post/read.js
 const { GraphQLList } = require('graphql');
 
 module.exports = function Posts({source, args, session, ast}) {
@@ -115,10 +123,10 @@ module.exports.genMeta = (Types, Args, Middlewares) => ({
 });
 ```
 
-### Mutation Handler
+### Create Handler (Mutation)
 
 ```javascript
-// handlers/post/mutation.js
+// handlers/post/create.js
 const data = require('../../../data.json');
 
 module.exports = function Post({source, args, session, ast}) {
@@ -135,6 +143,53 @@ module.exports.genMeta = (Types, Args) => ({
 });
 ```
 
+### Update Handler (Mutation)
+
+```javascript
+// handlers/post/update.js
+const data = require('../../../data.json');
+
+module.exports = function PostUpdate({source, args, session, ast}) {
+    const { id, title, body } = args;
+    const post = data.posts.find(p => p.id === id);
+    if (!post) throw new Error('Post not found');
+    
+    if (title) post.title = title;
+    if (body) post.body = body;
+    
+    return Promise.resolve(post);
+}
+
+module.exports.genMeta = (Types, Args) => ({
+    type: Types.Post,
+    description: 'Update a Post',
+    args: Args.Post
+});
+```
+
+### Delete Handler (Mutation)
+
+```javascript
+// handlers/post/delete.js
+const data = require('../../../data.json');
+
+module.exports = function PostDelete({source, args, session, ast}) {
+    const { id } = args;
+    const postIndex = data.posts.findIndex(p => p.id === id);
+    if (postIndex === -1) throw new Error('Post not found');
+    
+    const deletedPost = data.posts[postIndex];
+    data.posts.splice(postIndex, 1);
+    return Promise.resolve(deletedPost);
+}
+
+module.exports.genMeta = (Types, Args) => ({
+    type: Types.Post,
+    description: 'Delete a Post',
+    args: Args.Post
+});
+```
+
 ## Best Practices
 
 1. **Return Promises**: Handlers can return values or Promises
@@ -142,4 +197,4 @@ module.exports.genMeta = (Types, Args) => ({
 3. **Type Safety**: Ensure return values match the declared type
 4. **Middleware**: Use middleware for cross-cutting concerns (auth, logging)
 5. **Descriptions**: Always provide helpful descriptions
-
+6. **CRUD Consistency**: Use consistent CRUD file names throughout your API

@@ -35,22 +35,46 @@ function capitalizeFirstLetter(string) {
 
 function handleMiddlewareCalls(argsToPass, middlewares) {
    // console.log("handleMiddlewareCalls",middlewares)
-    const middlewareToRun = middlewares.shift()
+    const functionToRun = middlewares.shift()
+    const isHandler = middlewares.length === 0  // Last function is the handler
+    
     return new Promise((resolve, reject) => {
-        const next = (result)=> {
-          //  console.log("on Next",result,middlewares.length)
-            if (result && middlewares.length) {
-                 return resolve(handleMiddlewareCalls(argsToPass, middlewares))
+        try {
+            const result = functionToRun(argsToPass)
+            
+            // If this is the handler, resolve with its result (whatever it returns)
+            if (isHandler) {
+                if (result && typeof result.then === 'function') {
+                    return result.then(resolve).catch(reject)
+                }
+                return resolve(result)
             }
-          //  console.log("In Next",result)
-            return resolve(result)
-        } // END next
-        const middlewareResult = middlewareToRun(argsToPass,next)
-        if (middlewareResult) {
-            if (middlewareResult.then) {
-              return middlewareResult.then(next).catch(reject)
-            }  // END if then
-            next(middlewareResult)
+            
+            // This is a middleware - must return true to continue
+            // Handle Promise return
+            if (result && typeof result.then === 'function') {
+                return result
+                    .then((middlewareResult) => {
+                        // Middleware must return true to continue
+                        if (middlewareResult === true) {
+                            return resolve(handleMiddlewareCalls(argsToPass, middlewares))
+                        }
+                        // If result is not true, treat as error
+                        return reject(middlewareResult instanceof Error ? middlewareResult : new Error(middlewareResult))
+                    })
+                    .catch(reject)
+            }
+            
+            // Handle synchronous return
+            // Middleware must return true to continue
+            if (result === true) {
+                return resolve(handleMiddlewareCalls(argsToPass, middlewares))
+            }
+            // If result is not true, treat as error
+            return reject(result instanceof Error ? result : new Error(result))
+        } catch (error) {
+            // Synchronous error thrown
+            return reject(error)
         }
     }) // END new Promise
 } // END handleMiddlewareCalls

@@ -5,56 +5,54 @@ Middleware functions provide cross-cutting concerns like authentication, logging
 ## Structure
 
 Each middleware file should export a function that:
-1. Receives `argsToPass` object and a `next` callback
+1. Receives `{source, args, session, ast}` object
 2. Performs middleware logic (auth, logging, etc.)
-3. Calls `next()` to continue to the next middleware or handler
+3. Returns `true` on success, or throws/returns an error on failure
 
 ## Middleware Function Signature
 
 ```javascript
-module.exports = function middlewareName({source, args, session, ast}, next) {
+module.exports = function middlewareName({source, args, session, ast}) {
     // Your middleware logic here
-    // Call next() to continue
-    next(result);
+    // Return true to continue, throw/return error to stop
+    return true;
 }
 ```
 
 ### Parameters
 
-- `argsToPass`: Object containing:
+- `{source, args, session, ast}`: Object containing:
   - `source`: Parent object (for nested queries)
   - `args`: Operation arguments
   - `session`: Session/context data
   - `ast`: GraphQL AST
-- `next`: Callback function to continue execution
 
-### Next Function
+### Return Values
 
-The `next` function:
-- Accepts an optional result value
-- Continues to the next middleware or handler
-- Can be called synchronously or asynchronously
+The middleware function must:
+- Return `true` (or `Promise<true>`) to continue execution
+- Throw an error or return an error (or `Promise<error>`) to stop execution
 
 ## Synchronous Middleware
 
 ```javascript
-module.exports = function logReq({source, args, session, ast}, next) {
+module.exports = function logReq({source, args, session, ast}) {
     console.log('Request:', args);
-    next(true);  // Continue execution
+    return true;  // Continue execution
 }
 ```
 
 ## Asynchronous Middleware
 
 ```javascript
-module.exports = function isAuthorized({source, args, session, ast}, next) {
+module.exports = function isAuthorized({source, args, session, ast}) {
     // Async operation
     return checkAuth(session)
         .then(isValid => {
             if (isValid) {
-                next(true);
+                return true;  // Continue execution
             } else {
-                throw new Error('Unauthorized');
+                throw new Error('Unauthorized');  // Stop execution
             }
         });
 }
@@ -84,12 +82,12 @@ module.exports.genMeta = (Types, Args, Middlewares) => ({
 
 ```javascript
 // middlewares/logReq.js
-module.exports = function logReq({source, args, session, ast}, next) {
+module.exports = function logReq({source, args, session, ast}) {
     console.log('Request received:', {
         args,
         timestamp: new Date().toISOString()
     });
-    next(true);
+    return true;  // Continue execution
 }
 ```
 
@@ -97,14 +95,30 @@ module.exports = function logReq({source, args, session, ast}, next) {
 
 ```javascript
 // middlewares/isAuthorized.js
-module.exports = function isAuthorized({source, args, session, ast}, next) {
+module.exports = function isAuthorized({source, args, session, ast}) {
     // Check if user is authenticated
     if (!session || !session.userId) {
-        return Promise.reject(new Error('Unauthorized'));
+        throw new Error('Unauthorized');
     }
     
     // User is authorized, continue
-    return Promise.resolve(true).then(() => next(true));
+    return true;
+}
+```
+
+### Async Authorization Middleware
+
+```javascript
+// middlewares/isAuthorized.js
+module.exports = function isAuthorized({source, args, session, ast}) {
+    // Async auth check
+    return checkAuthToken(session.token)
+        .then(isValid => {
+            if (!isValid) {
+                throw new Error('Unauthorized');
+            }
+            return true;  // Continue execution
+        });
 }
 ```
 
@@ -112,14 +126,14 @@ module.exports = function isAuthorized({source, args, session, ast}, next) {
 
 ```javascript
 // middlewares/validateArgs.js
-module.exports = function validateArgs({source, args, session, ast}, next) {
+module.exports = function validateArgs({source, args, session, ast}) {
     // Validate required arguments
     if (!args.id) {
         throw new Error('ID is required');
     }
     
     // Validation passed
-    next(true);
+    return true;
 }
 ```
 
@@ -129,7 +143,7 @@ module.exports = function validateArgs({source, args, session, ast}, next) {
 // middlewares/rateLimit.js
 const rateLimitMap = new Map();
 
-module.exports = function rateLimit({source, args, session, ast}, next) {
+module.exports = function rateLimit({source, args, session, ast}) {
     const userId = session?.userId || 'anonymous';
     const now = Date.now();
     const windowMs = 60000; // 1 minute
@@ -145,7 +159,7 @@ module.exports = function rateLimit({source, args, session, ast}, next) {
     recentRequests.push(now);
     rateLimitMap.set(userId, recentRequests);
     
-    next(true);
+    return true;  // Continue execution
 }
 ```
 
@@ -180,12 +194,20 @@ module.exports.genMeta = (Types, Args, Middlewares) => ({
 ## Middleware Execution Flow
 
 1. Request comes in
-2. Middleware 1 executes → calls `next()`
-3. Middleware 2 executes → calls `next()`
+2. Middleware 1 executes → returns `true` or throws error
+3. If `true`, Middleware 2 executes → returns `true` or throws error
 4. ... (more middlewares)
-5. Handler executes → returns result
+5. If all middlewares return `true`, Handler executes → returns result
 
-If any middleware throws an error or rejects, execution stops and the error is returned.
+If any middleware throws an error or returns a non-true value, execution stops and the error is returned.
+
+## Return Value Rules
+
+- **Return `true`**: Execution continues to next middleware or handler
+- **Return `Promise<true>`**: Execution continues after promise resolves
+- **Throw Error**: Execution stops, error is returned
+- **Return Error**: Execution stops, error is returned
+- **Return `Promise<error>`**: Execution stops after promise resolves/rejects
 
 ## Best Practices
 
@@ -195,6 +217,7 @@ If any middleware throws an error or rejects, execution stops and the error is r
 4. **Performance**: Keep middleware lightweight
 5. **Reusability**: Make middlewares generic and reusable
 6. **Order Matters**: Place critical middlewares (like auth) first
+7. **Consistent Returns**: Always return `true` on success, never return other truthy values
 
 ## Common Use Cases
 
@@ -206,4 +229,3 @@ If any middleware throws an error or rejects, execution stops and the error is r
 - **Caching**: Cache responses
 - **Error Handling**: Centralized error processing
 - **Metrics**: Collect performance metrics
-

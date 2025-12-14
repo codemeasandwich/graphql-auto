@@ -1,13 +1,13 @@
 # Example GraphQL-Auto Application
 
-This is a complete working example demonstrating how to use GraphQL-Auto to build a GraphQL API.
+This is a complete working example demonstrating how to use GraphQL-Auto to build a GraphQL API using CRUD file naming.
 
 ## Overview
 
 This example creates a GraphQL API with:
-- **Users**: Query users by ID
-- **Posts**: Query posts and create new posts
-- **Comments**: Create and remove comments on posts
+- **Users**: Read users by ID
+- **Posts**: Read posts, create new posts, and delete posts
+- **Comments**: Create and delete comments on posts
 
 ## Running the Example
 
@@ -21,19 +21,39 @@ The server will start on port 1337. Visit `http://localhost:1337/graphql` to acc
 
 ## API Structure
 
-The API is organized in the `api/` directory:
+The API is organized in the `api/` directory using CRUD file naming:
 
 ```
 api/
-├── handlers/     # Query and mutation implementations
+├── handlers/     # CRUD handlers (create.js, read.js, update.js, delete.js files)
 ├── types/        # GraphQL type definitions
 ├── args/         # Argument definitions
 └── middlewares/  # Middleware functions
 ```
 
+## CRUD File Structure
+
+Handler files are named after CRUD actions that map to GraphQL operations:
+
+- `read.js` → GraphQL query
+- `create.js` → GraphQL mutation
+- `update.js` → GraphQL mutation
+- `delete.js` → GraphQL mutation
+
+Example:
+```
+handlers/
+├── user/
+│   └── read.js
+├── post/
+│   ├── read.js
+│   ├── create.js
+│   └── delete.js
+```
+
 ## Example Queries
 
-### Query a User
+### Read a User
 
 ```javascript
 fetch('/graphql', {
@@ -51,7 +71,7 @@ fetch('/graphql', {
 .then(data => console.log('data returned:', data));
 ```
 
-### Query Posts
+### Read Posts
 
 ```javascript
 fetch('/graphql', {
@@ -95,15 +115,15 @@ fetch('/graphql', {
 
 ## Available Operations
 
-### Queries
+### Queries (from `read.js` files)
 - `user(id: ID)`: Get a user by ID
 - `posts`: Get all posts
 
-### Mutations
-- `post`: Create a new post
-- `postRemove`: Remove a post
-- `postCommentCreate`: Create a comment on a post
-- `postCommentRemove`: Remove a comment from a post
+### Mutations (from `create.js`, `update.js`, `delete.js` files)
+- `post`: Create a new post (from `post/create.js`)
+- `postDelete`: Delete a post (from `post/delete.js`)
+- `postCommentCreate`: Create a comment on a post (from `post/comment/create.js`)
+- `postCommentDelete`: Delete a comment from a post (from `post/comment/delete.js`)
 
 ## Data Source
 

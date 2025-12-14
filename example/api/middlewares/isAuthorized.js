@@ -1,7 +1,12 @@
 'use strict';
 
 module.exports = function ({source, args, session, ast}) {
-   //  console.log("isAuthorized.js")
-     return Promise.resolve(true)
+    // Check if user is authenticated
+    if (!session || !session.userId) {
+        throw new Error('Unauthorized');
+    }
+    
+    // User is authorized
+    return true;
 }
 
